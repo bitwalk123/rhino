@@ -40,29 +40,30 @@ for y in years:
         days = get_subdirs(url_month)
 
         # テスト時は days[-1:] に絞る（全件取得時は days に変更）
-        for d in days[-1:]:
-            date_key = f"{y}/{m}/{d}"
-            file_url = f"{url_month}{d}/{target_file}"
+        # for d in days[-1:]:
+        for d in days:
+            key_date = f"{y}/{m}/{d}"
+            file_date = f"{int(y):04d}{int(m):02d}{int(d):02d}.csv"
+            url_file = f"{url_month}{d}/{target_file}"
 
             # HEADリクエストでファイルの存在確認
-            head_res = requests.head(file_url, verify=False)
+            head_res = requests.head(url_file, verify=False)
             if head_res.status_code == 200:
-                csv_res = requests.get(file_url, verify=False)
+                csv_res = requests.get(url_file, verify=False)
                 csv_res.raise_for_status()
                 df = pd.read_csv(
                     io.StringIO(csv_res.text),
                     index_col=0,
                     parse_dates=True,
                 )
-                # dfs[date_key] = df
-                # print(df)
                 df["spread"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
                 df["spread_diff"] = df["spread"].diff().fillna(0.0) * 300
                 df1 = df[["spread", "spread_diff"]]
                 print(df1.describe())
-                print(f"[{date_key}] 読み込み完了: {len(df)} 行")
+                print(f"[{key_date}] 読み込み完了: {len(df)} 行")
+                print(f"[{file_date}] に保存されます。")
             else:
                 print(
-                    f"[{date_key}] {target_file} が見つかりません (status: "
+                    f"[{key_date}] {target_file} が見つかりません (status: "
                     f"{head_res.status_code})",
                 )
