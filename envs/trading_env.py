@@ -143,15 +143,29 @@ class MyTradingEnv(gym.Env):
             curr_spread = float(self.features[self.row, 0])
             prev_spread = float(self.features[self.row - 1, 0])
 
+            # クロス判定
             is_golden_cross = (prev_spread <= 0.0) and (curr_spread > 0.0)
             is_dead_cross = (prev_spread >= 0.0) and (curr_spread < 0.0)
 
-            # 1. 報酬計算（厳格なクロス売買基準）
+            # 1. 報酬計算（ドテンなし・将来の早期利確を見据えた厳格クロス基準）
             if is_golden_cross:
-                reward = 1.0 if act == ActionType.BUY else -1.0
+                if self.position in (PositionType.SHORT, PositionType.NONE):
+                    # NONE なら新規買い、SHORT 持ち越しなら返済が正解
+                    reward = 1.0 if act == ActionType.BUY else -1.0
+                else:
+                    # すでに LONG を持っている場合は BUY 不可（マスク制約）のため HOLD が正解
+                    reward = 0.0 if act == ActionType.HOLD else -1.0
+
             elif is_dead_cross:
-                reward = 1.0 if act == ActionType.SELL else -1.0
+                if self.position in (PositionType.LONG, PositionType.NONE):
+                    # NONE なら新規売り、LONG 持ち越しなら返済が正解
+                    reward = 1.0 if act == ActionType.SELL else -1.0
+                else:
+                    # すでに SHORT を持っている場合は SELL 不可（マスク制約）のため HOLD が正解
+                    reward = 0.0 if act == ActionType.HOLD else -1.0
+
             else:
+                # クロス以外の通常時（Step 1 では原則 HOLD）
                 reward = 0.0 if act == ActionType.HOLD else -0.2
 
             # 2. ポジション状態の更新（ノーポジ経由）

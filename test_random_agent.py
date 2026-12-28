@@ -99,4 +99,4 @@ if __name__ == "__main__":
     run_random_episodes(df=df_train, num_episodes=100, use_action_mask=True)
 
     # 2. マスクを無視した完全ランダムエージェント（ペナルティ動作確認用）
-    run_random_episodes(df=df_train, num_episodes=20, use_action_mask=False)
+    #run_random_episodes(df=df_train, num_episodes=20, use_action_mask=False)
