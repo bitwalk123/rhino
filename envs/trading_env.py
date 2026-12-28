@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Any
 
 import gymnasium as gym
@@ -11,7 +10,7 @@ from structs.app_enum import ActionType, PositionType
 
 
 class MyTradingEnv(gym.Env):
-    """乖離率（spread）と変化量（spread_diff）からクロス売買を学習する環境"""
+    """エージェントから渡された時系列 DataFrame に基づきクロス売買をシミュレートする環境"""
 
     metadata = {"render_modes": ["human"]}
 
@@ -33,23 +32,10 @@ class MyTradingEnv(gym.Env):
         PositionType.SHORT: MASK_SHORT,
     }
 
-    def __init__(
-        self,
-        csv_path: str | Path = "data/9984_20261225.csv",
-        render_mode: str | None = None,
-    ) -> None:
+    def __init__(self, render_mode: str | None = None) -> None:
         super().__init__()
-        self.csv_path = Path(csv_path)
         self.render_mode = render_mode
-
-        # 寄り付き直後の3分間（2秒足 × 90ステップ）をウォームアップ期間とする
         self.PERIOD_WARMUP: int = 90
-
-        # CSVデータの読み込み
-        df = pd.read_csv(self.csv_path, index_col="datetime")
-        self.timestamps = df.index.to_numpy()
-        self.features = df[["spread", "spread_diff"]].to_numpy(dtype=np.float32)
-        self.max_rows: int = len(self.features) - 1
 
         # 行動空間: 0=HOLD, 1=BUY, 2=SELL
         self.action_space = spaces.Discrete(len(ActionType))
@@ -61,6 +47,11 @@ class MyTradingEnv(gym.Env):
             shape=(5,),
             dtype=np.float32,
         )
+
+        # エピソードごとのデータ（reset で注入される）
+        self.timestamps: pd.DatetimeIndex = pd.DatetimeIndex([])
+        self.features: np.ndarray = np.empty((0, 2), dtype=np.float32)
+        self.max_rows: int = 0
 
         # 内部状態
         self.row: int = 0
@@ -90,11 +81,12 @@ class MyTradingEnv(gym.Env):
         return np.concatenate([feat, pos_onehot], dtype=np.float32)
 
     def _get_info(self) -> dict[str, Any]:
+        ts = self.timestamps[self.row]
         return {
             "row": self.row,
-            "timestamp": str(self.timestamps[self.row]),
+            "timestamp": ts.isoformat(),
             "position": self.position.name,
-            "action_mask": self.get_masks(),
+            "action_mask": self.get_masks().copy(),
         }
 
     def reset(
@@ -104,8 +96,33 @@ class MyTradingEnv(gym.Env):
         options: dict[str, Any] | None = None,
     ) -> tuple[np.ndarray, dict[str, Any]]:
         super().reset(seed=seed)
+
+        # options={"df": df} が渡された場合はデータを更新（未指定なら直前のデータを再利用）
+        if options is not None and "df" in options:
+            df = options["df"]
+            if not isinstance(df, pd.DataFrame):
+                raise TypeError("options['df'] は pandas.DataFrame である必要があります。")
+            if not isinstance(df.index, pd.DatetimeIndex):
+                raise TypeError(
+                    "DataFrame のインデックスは pd.DatetimeIndex である必要があります。"
+                    "pd.read_csv(..., index_col='datetime', parse_dates=True) で読み込んでください。"
+                )
+            if not {"spread", "spread_diff"}.issubset(df.columns):
+                raise ValueError("DataFrame には 'spread' と 'spread_diff' 列が必要です。")
+
+            self.timestamps = df.index
+            self.features = df[["spread", "spread_diff"]].to_numpy(dtype=np.float32)
+
+        if len(self.features) <= self.PERIOD_WARMUP:
+            raise ValueError(
+                "有効なエピソードデータがセットされていません。"
+                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。"
+            )
+
+        self.max_rows = len(self.features) - 1
         self.row = 0
         self.position = PositionType.NONE
+
         return self._get_obs(), self._get_info()
 
     def step(
@@ -114,39 +131,28 @@ class MyTradingEnv(gym.Env):
     ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         act = ActionType(int(action))
         mask = self.get_masks()
-
         reward = 0.0
 
         # マスク外の禁止行動が選ばれた場合
         if not mask[act.value]:
             reward = -1.0
-        # ウォームアップ期間中（mask により HOLD のみ許可されている）
+        # ウォームアップ期間中
         elif self.row < self.PERIOD_WARMUP:
             reward = 0.0
         else:
-            # 現在の行と1行前の乖離率を取得してクロス判定
             curr_spread = float(self.features[self.row, 0])
             prev_spread = float(self.features[self.row - 1, 0])
 
             is_golden_cross = (prev_spread <= 0.0) and (curr_spread > 0.0)
             is_dead_cross = (prev_spread >= 0.0) and (curr_spread < 0.0)
 
-            # 1. 報酬計算（愚直なクロス売買の教師信号）
+            # 1. 報酬計算（厳格なクロス売買基準）
             if is_golden_cross:
-                if act == ActionType.BUY:
-                    reward = 1.0  # ゴールデンクロスで買い（新規またはショート決済）
-                else:
-                    reward = -1.0  # 見逃しペナルティ
+                reward = 1.0 if act == ActionType.BUY else -1.0
             elif is_dead_cross:
-                if act == ActionType.SELL:
-                    reward = 1.0  # デッドクロスで売り（新規またはロング決済）
-                else:
-                    reward = -1.0  # 見逃しペナルティ
+                reward = 1.0 if act == ActionType.SELL else -1.0
             else:
-                if act == ActionType.HOLD:
-                    reward = 0.0
-                else:
-                    reward = -0.2  # クロスしていない場面での無駄な売買ペナルティ
+                reward = 0.0 if act == ActionType.HOLD else -0.2
 
             # 2. ポジション状態の更新（ノーポジ経由）
             if act == ActionType.BUY:
@@ -160,7 +166,6 @@ class MyTradingEnv(gym.Env):
                 elif self.position == PositionType.LONG:
                     self.position = PositionType.NONE
 
-        # 次のステップへ進める
         self.row += 1
         terminated = self.row >= self.max_rows
         truncated = False
