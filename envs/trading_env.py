@@ -8,7 +8,6 @@ from gymnasium import spaces
 from funcs.conv import position_to_onehot
 from structs.app_enum import ActionType, PositionType
 
-
 class MyTradingEnv(gym.Env):
     """エージェントから渡された時系列 DataFrame に基づきクロス売買をシミュレートする環境"""
 
@@ -97,23 +96,16 @@ class MyTradingEnv(gym.Env):
     ) -> tuple[np.ndarray, dict[str, Any]]:
         super().reset(seed=seed)
 
-        # options={"df": df} が渡された場合はデータを更新（未指定なら直前のデータを再利用）
         if options is not None and "df" in options:
             df = options["df"]
             if not isinstance(df, pd.DataFrame):
-                raise TypeError(
-                    "options['df'] は pandas.DataFrame である必要があります。",
-                )
+                raise TypeError("options['df'] は pandas.DataFrame である必要があります。")
             if not isinstance(df.index, pd.DatetimeIndex):
                 raise TypeError(
                     "DataFrame のインデックスは pd.DatetimeIndex である必要があります。"
-                    "pd.read_csv(..., index_col='datetime', parse_dates=True) "
-                    "で読み込んでください。",
                 )
             if not {"spread", "spread_diff"}.issubset(df.columns):
-                raise ValueError(
-                    "DataFrame には 'spread' と 'spread_diff' 列が必要です。",
-                )
+                raise ValueError("DataFrame には 'spread' と 'spread_diff' 列が必要です。")
 
             self.timestamps = df.index
             self.features = df[["spread", "spread_diff"]].to_numpy(dtype=np.float32)
@@ -121,7 +113,7 @@ class MyTradingEnv(gym.Env):
         if len(self.features) <= self.PERIOD_WARMUP:
             raise ValueError(
                 "有効なエピソードデータがセットされていません。"
-                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。",
+                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。"
             )
 
         self.max_rows = len(self.features) - 1
@@ -136,41 +128,35 @@ class MyTradingEnv(gym.Env):
     ) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         act = ActionType(int(action))
         mask = self.get_masks()
-        reward = 0.0
 
-        # マスク外の禁止行動が選ばれた場合
+        # マスク外の不正アクションはエージェント側のバグとして即座に検知・停止する
         if not mask[act.value]:
-            reward = -1.0
-        # ウォームアップ期間中
-        elif self.row < self.PERIOD_WARMUP:
+            raise ValueError(
+                f"Invalid action {act.name} at row={self.row} "
+                f"(position={self.position.name}, mask={mask})"
+            )
+
+        if self.row < self.PERIOD_WARMUP:
             reward = 0.0
         else:
             curr_spread = float(self.features[self.row, 0])
             prev_spread = float(self.features[self.row - 1, 0])
 
-            # クロス判定
             is_golden_cross = (prev_spread <= 0.0) and (curr_spread > 0.0)
             is_dead_cross = (prev_spread >= 0.0) and (curr_spread < 0.0)
 
-            # 1. 報酬計算（ドテンなし・将来の早期利確を見据えた厳格クロス基準）
+            # 1. 報酬計算（ドテンなし・厳格クロス基準）
             if is_golden_cross:
                 if self.position in (PositionType.SHORT, PositionType.NONE):
-                    # NONE なら新規買い、SHORT 持ち越しなら返済が正解
                     reward = 1.0 if act == ActionType.BUY else -1.0
                 else:
-                    # すでに LONG を持っている場合は BUY 不可（マスク制約）のため HOLD が正解
                     reward = 0.0 if act == ActionType.HOLD else -1.0
-
             elif is_dead_cross:
                 if self.position in (PositionType.LONG, PositionType.NONE):
-                    # NONE なら新規売り、LONG 持ち越しなら返済が正解
                     reward = 1.0 if act == ActionType.SELL else -1.0
                 else:
-                    # すでに SHORT を持っている場合は SELL 不可（マスク制約）のため HOLD が正解
                     reward = 0.0 if act == ActionType.HOLD else -1.0
-
             else:
-                # クロス以外の通常時（Step 1 では原則 HOLD）
                 reward = 0.0 if act == ActionType.HOLD else -0.2
 
             # 2. ポジション状態の更新（ノーポジ経由）
