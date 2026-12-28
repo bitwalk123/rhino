@@ -101,14 +101,19 @@ class MyTradingEnv(gym.Env):
         if options is not None and "df" in options:
             df = options["df"]
             if not isinstance(df, pd.DataFrame):
-                raise TypeError("options['df'] は pandas.DataFrame である必要があります。")
+                raise TypeError(
+                    "options['df'] は pandas.DataFrame である必要があります。",
+                )
             if not isinstance(df.index, pd.DatetimeIndex):
                 raise TypeError(
                     "DataFrame のインデックスは pd.DatetimeIndex である必要があります。"
-                    "pd.read_csv(..., index_col='datetime', parse_dates=True) で読み込んでください。"
+                    "pd.read_csv(..., index_col='datetime', parse_dates=True) "
+                    "で読み込んでください。",
                 )
             if not {"spread", "spread_diff"}.issubset(df.columns):
-                raise ValueError("DataFrame には 'spread' と 'spread_diff' 列が必要です。")
+                raise ValueError(
+                    "DataFrame には 'spread' と 'spread_diff' 列が必要です。",
+                )
 
             self.timestamps = df.index
             self.features = df[["spread", "spread_diff"]].to_numpy(dtype=np.float32)
@@ -116,7 +121,7 @@ class MyTradingEnv(gym.Env):
         if len(self.features) <= self.PERIOD_WARMUP:
             raise ValueError(
                 "有効なエピソードデータがセットされていません。"
-                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。"
+                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。",
             )
 
         self.max_rows = len(self.features) - 1

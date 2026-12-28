@@ -61,15 +61,15 @@ def run_random_episodes(
     print(f"=== {mode_label} ({num_episodes} エピソード) ===")
     print(
         f"エピソード累積報酬 | 平均: {rewards_arr.mean():8.2f} | "
-        f"標準偏差: {rewards_arr.std():6.2f}"
+        f"標準偏差: {rewards_arr.std():6.2f}",
     )
     print(
         f"                   | 最小: {rewards_arr.min():8.2f} | "
-        f"最大:     {rewards_arr.max():8.2f}"
+        f"最大:     {rewards_arr.max():8.2f}",
     )
     print(
         f"アクション内訳     | HOLD: {action_counts[0]:,} | "
-        f"BUY: {action_counts[1]:,} | SELL: {action_counts[2]:,}"
+        f"BUY: {action_counts[1]:,} | SELL: {action_counts[2]:,}",
     )
     print("ステップ報酬の分布 :")
     for val, freq in zip(unique_rewards, reward_freqs):
@@ -99,4 +99,4 @@ if __name__ == "__main__":
     run_random_episodes(df=df_train, num_episodes=100, use_action_mask=True)
 
     # 2. マスクを無視した完全ランダムエージェント（ペナルティ動作確認用）
-    #run_random_episodes(df=df_train, num_episodes=20, use_action_mask=False)
+    # run_random_episodes(df=df_train, num_episodes=20, use_action_mask=False)
