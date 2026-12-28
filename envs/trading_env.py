@@ -8,6 +8,7 @@ from gymnasium import spaces
 from funcs.conv import position_to_onehot
 from structs.app_enum import ActionType, PositionType
 
+
 class MyTradingEnv(gym.Env):
     """エージェントから渡された時系列 DataFrame に基づきクロス売買をシミュレートする環境"""
 
@@ -99,13 +100,17 @@ class MyTradingEnv(gym.Env):
         if options is not None and "df" in options:
             df = options["df"]
             if not isinstance(df, pd.DataFrame):
-                raise TypeError("options['df'] は pandas.DataFrame である必要があります。")
+                raise TypeError(
+                    "options['df'] は pandas.DataFrame である必要があります。",
+                )
             if not isinstance(df.index, pd.DatetimeIndex):
                 raise TypeError(
-                    "DataFrame のインデックスは pd.DatetimeIndex である必要があります。"
+                    "DataFrame のインデックスは pd.DatetimeIndex である必要があります。",
                 )
             if not {"spread", "spread_diff"}.issubset(df.columns):
-                raise ValueError("DataFrame には 'spread' と 'spread_diff' 列が必要です。")
+                raise ValueError(
+                    "DataFrame には 'spread' と 'spread_diff' 列が必要です。",
+                )
 
             self.timestamps = df.index
             self.features = df[["spread", "spread_diff"]].to_numpy(dtype=np.float32)
@@ -113,7 +118,7 @@ class MyTradingEnv(gym.Env):
         if len(self.features) <= self.PERIOD_WARMUP:
             raise ValueError(
                 "有効なエピソードデータがセットされていません。"
-                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。"
+                "reset(options={'df': df}) で十分な長さの DataFrame を渡してください。",
             )
 
         self.max_rows = len(self.features) - 1
@@ -133,7 +138,7 @@ class MyTradingEnv(gym.Env):
         if not mask[act.value]:
             raise ValueError(
                 f"Invalid action {act.name} at row={self.row} "
-                f"(position={self.position.name}, mask={mask})"
+                f"(position={self.position.name}, mask={mask})",
             )
 
         if self.row < self.PERIOD_WARMUP:

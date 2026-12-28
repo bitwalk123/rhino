@@ -6,6 +6,7 @@ import pandas as pd
 
 import envs  # "MyTradingEnv" を Gymnasium に登録
 
+
 def run_random_episodes(
     df: pd.DataFrame,
     env_id: str = "MyTradingEnv",
@@ -48,15 +49,15 @@ def run_random_episodes(
     print(f"=== マスク適用ランダム（{num_episodes} エピソード） ===")
     print(
         f"エピソード累積報酬 | 平均: {rewards_arr.mean():8.2f} | "
-        f"標準偏差: {rewards_arr.std():6.2f}"
+        f"標準偏差: {rewards_arr.std():6.2f}",
     )
     print(
         f"                   | 最小: {rewards_arr.min():8.2f} | "
-        f"最大:     {rewards_arr.max():8.2f}"
+        f"最大:     {rewards_arr.max():8.2f}",
     )
     print(
         f"アクション内訳     | HOLD: {action_counts[0]:,} | "
-        f"BUY: {action_counts[1]:,} | SELL: {action_counts[2]:,}"
+        f"BUY: {action_counts[1]:,} | SELL: {action_counts[2]:,}",
     )
     print("ステップ報酬の分布 :")
     for val, freq in zip(unique_rewards, reward_freqs):
@@ -69,6 +70,7 @@ def run_random_episodes(
         "min": float(rewards_arr.min()),
         "max": float(rewards_arr.max()),
     }
+
 
 if __name__ == "__main__":
     csv_path = Path("data/9984_20261225.csv")
