@@ -66,6 +66,7 @@ for y in years:
                 df["spread_diff"] = df["spread"].diff().fillna(0.0) * 300
                 df1 = df[["spread", "spread_diff"]]
                 df1.index.name = "datetime"
+                print(df1)
                 print(df1.describe())
 
                 # CSVファイルとして保存
