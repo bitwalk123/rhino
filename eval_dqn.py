@@ -5,7 +5,7 @@ import pandas as pd
 import torch
 
 import envs  # "MyTradingEnv" を登録
-from dqn_utils import QNetwork, load_datasets
+from utils_dqn import QNetwork, load_datasets
 from structs.app_enum import ActionType
 from train_dqn import evaluate_datasets
 
