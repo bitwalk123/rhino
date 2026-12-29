@@ -1,4 +1,5 @@
 import io
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -9,72 +10,60 @@ from bs4 import BeautifulSoup
 # 自己署名証明書の警告を非表示にする
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-url_base = "https://192.168.0.36/~bitwalk/MyProjects/kabuto_data/tmp/"
+url_base = "https://192.168.0.36/~bitwalk/MyProjects/kabuto_data/doe/doe-090/technicals/"
 code = "9984"
-file_target = f"{code}_technicals.csv"
 dir_output = Path("data")
+file_pattern = re.compile(r"^ticks_(\d{8})_0000\.csv$")
 
 
-def get_subdirs(url: str) -> list[str]:
-    """指定URL直下のサブディレクトリ名一覧をソートして返す"""
+def get_csv_files(url: str) -> list[tuple[str, str]]:
+    """指定URL直下の ticks_YYYYMMDD_0000.csv 一覧から (ファイル名, YYYYMMDD) のリストをソートして返す"""
     res = requests.get(url, verify=False)
     res.raise_for_status()
     soup = BeautifulSoup(res.text, "html.parser")
-    return sorted(
-        [
-            a["href"].rstrip("/")
-            for a in soup.find_all("a", href=True)
-            if a["href"].endswith("/")
-               and not a["href"].startswith(("?", "/", "http"))
-               and a["href"] != "../"
-        ],
-    )
+
+    files: list[tuple[str, str]] = []
+    for a in soup.find_all("a", href=True):
+        href = a["href"]
+        m = file_pattern.match(href)
+        if m:
+            files.append((href, m.group(1)))
+
+    return sorted(files)
 
 
 # 出力先ディレクトリが存在しない場合は作成（すでに存在する場合は何もしない）
 dir_output.mkdir(parents=True, exist_ok=True)
 
-# 年 → 月 → 日の順にループ
-years = get_subdirs(url_base)
-for y in years:
-    url_year = f"{url_base}{y}/"
-    months = get_subdirs(url_year)
-    for m in months:
-        url_month = f"{url_year}{m}/"
-        days = get_subdirs(url_month)
+csv_files = get_csv_files(url_base)
+print(f"対象ファイル数: {len(csv_files)} 件")
 
-        # テスト時は days[-1:] に絞る（全件取得時は days に変更）
-        # for d in days[-1:]:
-        for d in days:
-            key_date = f"{y}/{m}/{d}"
-            file_date = f"{code}_{int(y):04d}{int(m):02d}{int(d):02d}.csv"
-            url_file = f"{url_month}{d}/{file_target}"
+# テスト時は csv_files[-1:] に絞る（全件取得時は csv_files に変更）
+for filename, yyyymmdd in csv_files:
+    key_date = f"{yyyymmdd[:4]}/{yyyymmdd[4:6]}/{yyyymmdd[6:8]}"
+    file_date = f"{code}_{yyyymmdd}.csv"
+    url_file = f"{url_base}{filename}"
 
-            # HEADリクエストでファイルの存在確認
-            head_res = requests.head(url_file, verify=False)
-            if head_res.status_code == 200:
-                csv_res = requests.get(url_file, verify=False)
-                csv_res.raise_for_status()
-                df = pd.read_csv(
-                    io.StringIO(csv_res.text),
-                    index_col=0,
-                    parse_dates=True,
-                )
-                print(f"[{key_date}] 読み込み完了: {len(df)} 行")
+    csv_res = requests.get(url_file, verify=False)
+    csv_res.raise_for_status()
+    df = pd.read_csv(
+        io.StringIO(csv_res.text),
+        index_col=0,
+    )
+    # UNIXエポック秒を日本時間 (JST) の DatetimeIndex に変換（タイムゾーンなし表記に統一）
+    df.index = pd.to_datetime(df.index, unit="s", utc=True).tz_convert("Asia/Tokyo").tz_localize(None)
+    print(f"[{key_date}] 読み込み完了: {len(df)} 行")
 
-                df["spread"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
-                df["spread_diff"] = df["spread"].diff().fillna(0.0) * 300
-                df1 = df[["spread", "spread_diff"]]
-                df1.index.name = "datetime"
-                print(df1)
-                print(df1.describe())
+    # 特徴量の加工処理
+    df["spread"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
+    df["spread_diff"] = df["spread"].diff().fillna(0.0) * 300
+    df1 = df[["spread", "spread_diff"]]
+    #df.index = pd.to_datetime(df.index)
+    df1.index.name = "datetime"
+    print(df1)
+    print(df1.describe())
 
-                # CSVファイルとして保存
-                path_output = dir_output / file_date
-                df1.to_csv(path_output)
-                print(f"[{path_output}] に保存しました。")
-            else:
-                print(
-                    f"[{key_date}] {file_target} が見つかりません (status: "
-                    f"{head_res.status_code})",
-                )
+    # CSVファイルとして保存（以前と同一）
+    path_output = dir_output / file_date
+    df1.to_csv(path_output)
+    print(f"[{path_output}] に保存しました。")
