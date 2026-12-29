@@ -7,7 +7,7 @@ import torch.nn as nn
 
 
 class QNetwork(nn.Module):
-    """5次元観測 [spread, spread_diff, pos_short, pos_none, pos_long] から 3行動のQ値を出力"""
+    """観測ベクトルから 3行動のQ値を出力"""
 
     def __init__(self, obs_dim: int, action_dim: int) -> None:
         super().__init__()
