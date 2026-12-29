@@ -10,7 +10,9 @@ from bs4 import BeautifulSoup
 # 自己署名証明書の警告を非表示にする
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-url_base = "https://192.168.0.36/~bitwalk/MyProjects/kabuto_data/doe/doe-090/technicals/"
+url_base = (
+    "https://192.168.0.36/~bitwalk/MyProjects/kabuto_data/doe/doe-090/technicals/"
+)
 code = "9984"
 dir_output = Path("data")
 file_pattern = re.compile(r"^ticks_(\d{8})_0000\.csv$")
@@ -51,14 +53,15 @@ for filename, yyyymmdd in csv_files:
         index_col=0,
     )
     # UNIXエポック秒を日本時間 (JST) の DatetimeIndex に変換（タイムゾーンなし表記に統一）
-    df.index = pd.to_datetime(df.index, unit="s", utc=True).tz_convert("Asia/Tokyo").tz_localize(None)
+    df.index = pd.to_datetime(df.index, unit="s", utc=True).tz_convert(
+        "Asia/Tokyo",
+    ).tz_localize(None)
     print(f"[{key_date}] 読み込み完了: {len(df)} 行")
 
     # 特徴量の加工処理
     df["spread"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
     df["spread_diff"] = df["spread"].diff().fillna(0.0) * 300
     df1 = df[["spread", "spread_diff"]]
-    #df.index = pd.to_datetime(df.index)
     df1.index.name = "datetime"
     print(df1)
     print(df1.describe())
