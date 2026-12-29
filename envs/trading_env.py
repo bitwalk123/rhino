@@ -44,13 +44,13 @@ class MyTradingEnv(gym.Env):
         self.observation_space = spaces.Box(
             low=-np.inf,
             high=np.inf,
-            shape=(5,),
+            shape=(6,),
             dtype=np.float32,
         )
 
         # エピソードごとのデータ（reset で注入される）
         self.timestamps: pd.DatetimeIndex = pd.DatetimeIndex([])
-        self.features: np.ndarray = np.empty((0, 2), dtype=np.float32)
+        self.features: np.ndarray = np.empty((0, 3), dtype=np.float32)
         self.max_rows: int = 0
 
         # 内部状態
@@ -107,13 +107,13 @@ class MyTradingEnv(gym.Env):
                 raise TypeError(
                     "DataFrame のインデックスは pd.DatetimeIndex である必要があります。",
                 )
-            if not {"spread", "spread_diff"}.issubset(df.columns):
+            if not {"spread_prev", "spread_curr", "spread_diff"}.issubset(df.columns):
                 raise ValueError(
-                    "DataFrame には 'spread' と 'spread_diff' 列が必要です。",
+                    "DataFrame には 'spread_prev'、'spread_curr' および 'spread_diff' 列が必要です。",
                 )
 
             self.timestamps = df.index
-            self.features = df[["spread", "spread_diff"]].to_numpy(dtype=np.float32)
+            self.features = df[["spread_prev", "spread_curr", "spread_diff"]].to_numpy(dtype=np.float32)
 
         if len(self.features) <= self.PERIOD_WARMUP:
             raise ValueError(
@@ -144,11 +144,11 @@ class MyTradingEnv(gym.Env):
         if self.row < self.PERIOD_WARMUP:
             reward = 0.0
         else:
-            curr_spread = float(self.features[self.row, 0])
-            prev_spread = float(self.features[self.row - 1, 0])
+            spread_prev = float(self.features[self.row, 0])
+            spread_curr = float(self.features[self.row, 1])
 
-            is_golden_cross = (prev_spread <= 0.0) and (curr_spread > 0.0)
-            is_dead_cross = (prev_spread >= 0.0) and (curr_spread < 0.0)
+            is_golden_cross = (spread_prev <= 0.0) and (spread_curr > 0.0)
+            is_dead_cross = (spread_prev >= 0.0) and (spread_curr < 0.0)
 
             # 1. 報酬計算（ドテンなし・厳格クロス基準）
             if is_golden_cross:
