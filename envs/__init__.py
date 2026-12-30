@@ -1,6 +1,6 @@
 from gymnasium.envs.registration import register
 
 register(
-    id="MyTradingEnv",
-    entry_point="envs.trading_env:MyTradingEnv",
+    id="MyTradingEnv-MA3-v0",
+    entry_point="envs.env_trading_ma3:MyTradingEnv",
 )

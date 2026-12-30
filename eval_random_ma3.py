@@ -9,7 +9,7 @@ import envs  # "MyTradingEnv" を Gymnasium に登録
 
 def run_random_episodes(
     df: pd.DataFrame,
-    env_id: str = "MyTradingEnv",
+    env_id: str = "MyTradingEnv-MA3-v0",
     num_episodes: int = 100,
     seed: int = 42,
 ) -> dict[str, float]:

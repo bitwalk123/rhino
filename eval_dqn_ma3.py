@@ -5,9 +5,9 @@ import pandas as pd
 import torch
 
 import envs  # "MyTradingEnv" を登録
-from utils_dqn import QNetwork, load_datasets
+from utils_dqn_ma3 import QNetwork, load_datasets
 from structs.app_enum import ActionType
-from train_dqn import evaluate_datasets
+from train_dqn_ma3 import evaluate_datasets
 
 
 @torch.no_grad()
@@ -77,7 +77,7 @@ def main() -> None:
     q_network.load_state_dict(checkpoint["model_state_dict"])
 
     _, test_datasets = load_datasets(data_dir="data", train_ratio=0.8)
-    env = gym.make("MyTradingEnv")
+    env = gym.make("MyTradingEnv-MA3-v0")
 
     res = evaluate_datasets(env, q_network, test_datasets, device)
     print("=== 未知テストデータ全体の推論結果 ===")

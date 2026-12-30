@@ -13,7 +13,7 @@ import torch.optim as optim
 import tyro
 
 import envs  # "MyTradingEnv" を Gymnasium に登録
-from utils_dqn import MaskedReplayBuffer, QNetwork, load_datasets
+from utils_dqn_ma3 import MaskedReplayBuffer, QNetwork, load_datasets
 
 
 @dataclass
@@ -112,8 +112,8 @@ def main() -> None:
     train_datasets, test_datasets = load_datasets(args.data_dir, args.train_ratio)
     print(f"データ読み込み完了 | 訓練用: {len(train_datasets)} 日分 | 未知テスト用: {len(test_datasets)} 日分")
 
-    env = gym.make("MyTradingEnv")
-    eval_env = gym.make("MyTradingEnv")
+    env = gym.make("MyTradingEnv-MA3-v0")
+    eval_env = gym.make("MyTradingEnv-MA3-v0")
 
     obs_dim = int(np.prod(env.observation_space.shape))
     action_dim = int(env.action_space.n)
