@@ -72,6 +72,7 @@ for filename, yyyymmdd in csv_files:
 
     # 必要な列だけを選択して出力
     cols_selected = [
+        "price",
         "spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff",
         "spread_vwap_prev", "spread_vwap_curr", "spread_vwap_diff",
     ]
