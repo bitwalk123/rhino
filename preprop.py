@@ -58,16 +58,24 @@ for filename, yyyymmdd in csv_files:
     ).tz_localize(None)
     print(f"[{key_date}] 読み込み完了: {len(df)} 行")
 
-    # 特徴量の加工処理
+    # === 特徴量の加工処理 ===
     df["spread_ma3"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
     df["spread_ma3_diff"] = df["spread_ma3"].diff().fillna(0.0) * 300
+    df["spread_vwap"] = (df["ma1"] - df["vwap"]) / df["vwap"] * 100
+    df["spread_vwap_diff"] = df["spread_vwap"].diff().fillna(0.0) * 300
 
     # 例：元の spread 列から前処理で3列を作成する場合
     df["spread_ma3_curr"] = df["spread_ma3"]
     df["spread_ma3_prev"] = df["spread_ma3"].shift(1).bfill()  # 先頭行は最初の値で埋める
+    df["spread_vwap_curr"] = df["spread_vwap"]
+    df["spread_vwap_prev"] = df["spread_vwap"].shift(1).bfill()  # 先頭行は最初の値で埋める
 
-    # 必要な列だけを選択して出力（既存の spread 列を残すかはお好みで）
-    df1 = df[["spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff"]]
+    # 必要な列だけを選択して出力
+    cols_selected = [
+        "spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff",
+        "spread_vwap_prev", "spread_vwap_curr", "spread_vwap_diff",
+    ]
+    df1 = df[cols_selected]
     df1.index.name = "datetime"
 
     print(df1)
