@@ -59,15 +59,15 @@ for filename, yyyymmdd in csv_files:
     print(f"[{key_date}] 読み込み完了: {len(df)} 行")
 
     # 特徴量の加工処理
-    df["spread"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
-    df["spread_diff"] = df["spread"].diff().fillna(0.0) * 300
+    df["spread_ma3"] = (df["ma1"] - df["ma3"]) / df["ma3"] * 100
+    df["spread_ma3_diff"] = df["spread_ma3"].diff().fillna(0.0) * 300
 
     # 例：元の spread 列から前処理で3列を作成する場合
-    df["spread_curr"] = df["spread"]
-    df["spread_prev"] = df["spread"].shift(1).bfill()  # 先頭行は最初の値で埋める
+    df["spread_ma3_curr"] = df["spread_ma3"]
+    df["spread_ma3_prev"] = df["spread_ma3"].shift(1).bfill()  # 先頭行は最初の値で埋める
 
     # 必要な列だけを選択して出力（既存の spread 列を残すかはお好みで）
-    df1 = df[["spread_prev", "spread_curr", "spread_diff"]]
+    df1 = df[["spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff"]]
     df1.index.name = "datetime"
 
     print(df1)

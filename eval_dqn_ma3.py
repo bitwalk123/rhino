@@ -32,9 +32,9 @@ def inspect_single_day(
     print("-" * 96)
 
     while not done:
-        spread_prev = float(obs[0])
-        spread_curr = float(obs[1])
-        spread_diff = float(obs[2])
+        spread_ma3_prev = float(obs[0])
+        spread_ma3_curr = float(obs[1])
+        spread_ma3_diff = float(obs[2])
         timestamp = info["timestamp"]
         prev_pos = info["position"]
 
@@ -60,7 +60,7 @@ def inspect_single_day(
 
             print(
                 f"{timestamp[:19]:<22} | {act_name:<4} | {prev_pos:<5} | "
-                f"{spread_prev:+8.4f} | {spread_curr:+8.4f} | {spread_diff:+8.4f} | "
+                f"{spread_ma3_prev:+8.4f} | {spread_ma3_curr:+8.4f} | {spread_ma3_diff:+8.4f} | "
                 f"{reward:+6.2f} | {note}"
             )
 

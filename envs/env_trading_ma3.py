@@ -40,7 +40,7 @@ class MyTradingEnv(gym.Env):
         # 行動空間: 0=HOLD, 1=BUY, 2=SELL
         self.action_space = spaces.Discrete(len(ActionType))
 
-        # 観測空間: [spread, spread_diff, pos_short, pos_none, pos_long]
+        # 観測空間
         self.observation_space = spaces.Box(
             low=-np.inf,
             high=np.inf,
@@ -107,13 +107,13 @@ class MyTradingEnv(gym.Env):
                 raise TypeError(
                     "DataFrame のインデックスは pd.DatetimeIndex である必要があります。",
                 )
-            if not {"spread_prev", "spread_curr", "spread_diff"}.issubset(df.columns):
+            if not {"spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff"}.issubset(df.columns):
                 raise ValueError(
-                    "DataFrame には 'spread_prev'、'spread_curr' および 'spread_diff' 列が必要です。",
+                    "DataFrame には 'spread_ma3_prev'、'spread_ma3_curr' および 'spread_ma3_diff' 列が必要です。",
                 )
 
             self.timestamps = df.index
-            self.features = df[["spread_prev", "spread_curr", "spread_diff"]].to_numpy(dtype=np.float32)
+            self.features = df[["spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff"]].to_numpy(dtype=np.float32)
 
         if len(self.features) <= self.PERIOD_WARMUP:
             raise ValueError(
@@ -144,11 +144,11 @@ class MyTradingEnv(gym.Env):
         if self.row < self.PERIOD_WARMUP:
             reward = 0.0
         else:
-            spread_prev = float(self.features[self.row, 0])
-            spread_curr = float(self.features[self.row, 1])
+            spread_ma3_prev = float(self.features[self.row, 0])
+            spread_ma3_curr = float(self.features[self.row, 1])
 
-            is_golden_cross = (spread_prev <= 0.0) and (spread_curr > 0.0)
-            is_dead_cross = (spread_prev >= 0.0) and (spread_curr < 0.0)
+            is_golden_cross = (spread_ma3_prev <= 0.0) and (spread_ma3_curr > 0.0)
+            is_dead_cross = (spread_ma3_prev >= 0.0) and (spread_ma3_curr < 0.0)
 
             # 1. 報酬計算（ドテンなし・厳格クロス基準）
             if is_golden_cross:
