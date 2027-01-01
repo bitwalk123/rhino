@@ -1,24 +1,14 @@
 from pathlib import Path
 
-import gymnasium as gym
 import numpy as np
 import pandas as pd
-
-import envs  # "MyTradingEnv-MA3-VWAP-v0" を Gymnasium に登録
 
 
 def estimate_scale_factors(
     data_dir: str = "data",
     train_ratio: float = 0.8,
-    env_id: str = "MyTradingEnv-MA3-VWAP-v0",
     target_p95: float = 1.5,
 ) -> dict[str, float]:
-    """訓練データ（前半80%）から PERIOD_WARMUP 除外後のスケールファクターを見積もる"""
-    # 環境から PERIOD_WARMUP を取得（ハードコードを防ぐ）
-    env = gym.make(env_id)
-    warmup_period: int = env.unwrapped.PERIOD_WARMUP
-    env.close()
-
     paths = sorted(Path(data_dir).glob("9984_*.csv"))
     if not paths:
         raise FileNotFoundError(f"{data_dir}/9984_*.csv が見つかりません。")
@@ -29,22 +19,18 @@ def estimate_scale_factors(
     dfs: list[pd.DataFrame] = []
     for p in train_paths:
         df = pd.read_csv(p, index_col="datetime", parse_dates=True)
-        # ウォーミングアップ期間（0 〜 PERIOD_WARMUP - 1 行目）を除外
-        if len(df) > warmup_period:
-            dfs.append(df.iloc[warmup_period:])
+        dfs.append(df)
 
     df_train = pd.concat(dfs, axis=0)
 
     target_cols = [
         "spread_ma3_curr",
         "spread_ma3_diff",
-        "spread_vwap_curr",
-        "spread_vwap_diff",
     ]
 
     print(
         f"=== ゼロベース スケールファクター見積もり "
-        f"（対象: {len(dfs)}日分 / PERIOD_WARMUP={warmup_period} 除外 / 目標 P95 = {target_p95}） ==="
+        f"（対象: {len(dfs)}日分 / 目標 P95 = {target_p95}） ==="
     )
     print(f"有効総ステップ数: {len(df_train):,} 行（1日平均: {len(df_train) / len(dfs):.1f} 行）\n")
 

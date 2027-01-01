@@ -59,33 +59,29 @@ for filename, yyyymmdd in csv_files:
     print(f"[{key_date}] 読み込み完了: {len(df)} 行")
 
     # === 特徴量の加工処理 ===
-    FACTOR_SPREAD_MA3 = 75.0
-    FACTOR_SPREAD_MA3_DIFF = 30000.0
-    FACTOR_SPREAD_VWAP = 50.0
-    FACTOR_SPREAD_VWAP_DIFF = 30000.0
+    FACTOR_SPREAD_MA3 = 70.0
+    FACTOR_SPREAD_MA3_DIFF = 27000.0
     CLIP_LIMIT = 10.0
 
     # 1. 生の乖離率と1ステップ差分を算出（ゼロ除算・無限大対策込み）
     raw_ma3 = ((df["ma1"] - df["ma3"]) / df["ma3"]).replace([float("inf"), float("-inf")], 0.0).fillna(0.0)
     raw_ma3_diff = raw_ma3.diff().fillna(0.0)
 
-    raw_vwap = ((df["ma1"] - df["vwap"]) / df["vwap"]).replace([float("inf"), float("-inf")], 0.0).fillna(0.0)
-    raw_vwap_diff = raw_vwap.diff().fillna(0.0)
-
-    # 2. スケールファクターの適用と外れ値クリッピング
-    df["spread_ma3_curr"] = (raw_ma3 * FACTOR_SPREAD_MA3).clip(-CLIP_LIMIT, CLIP_LIMIT)
-    df["spread_ma3_prev"] = df["spread_ma3_curr"].shift(1).bfill()
-    df["spread_ma3_diff"] = (raw_ma3_diff * FACTOR_SPREAD_MA3_DIFF).clip(-CLIP_LIMIT, CLIP_LIMIT)
-
-    df["spread_vwap_curr"] = (raw_vwap * FACTOR_SPREAD_VWAP).clip(-CLIP_LIMIT, CLIP_LIMIT)
-    df["spread_vwap_prev"] = df["spread_vwap_curr"].shift(1).bfill()
-    df["spread_vwap_diff"] = (raw_vwap_diff * FACTOR_SPREAD_VWAP_DIFF).clip(-CLIP_LIMIT, CLIP_LIMIT)
+    if FACTOR_SPREAD_MA3 > 1.0:
+        # 2. スケールファクターの適用と外れ値クリッピング
+        df["spread_ma3_curr"] = (raw_ma3 * FACTOR_SPREAD_MA3).clip(-CLIP_LIMIT, CLIP_LIMIT)
+        df["spread_ma3_prev"] = df["spread_ma3_curr"].shift(1).bfill()
+        df["spread_ma3_diff"] = (raw_ma3_diff * FACTOR_SPREAD_MA3_DIFF).clip(-CLIP_LIMIT, CLIP_LIMIT)
+    else:
+        # 2. スケールファクターの適用なし
+        df["spread_ma3_curr"] = raw_ma3
+        df["spread_ma3_prev"] = df["spread_ma3_curr"].shift(1).bfill()
+        df["spread_ma3_diff"] = raw_ma3_diff
 
     # 必要な列だけを選択して出力
     cols_selected = [
         "price",
         "spread_ma3_prev", "spread_ma3_curr", "spread_ma3_diff",
-        "spread_vwap_prev", "spread_vwap_curr", "spread_vwap_diff",
     ]
     df1 = df[cols_selected]
     df1.index.name = "datetime"
